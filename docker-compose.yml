@@ -1,0 +1,94 @@
+
+services:
+
+  # ==========================================
+  # MICROSSERVIÇO DE PRODUTOS
+  # ==========================================
+  products:
+    build:
+      context: ./services/products
+    container_name: resilientshop-products
+    ports:
+      - "8001:8001"
+    command: uvicorn main:app --host 0.0.0.0 --port 8001
+    restart: unless-stopped
+
+  # ==========================================
+  # MICROSSERVIÇO DE PAGAMENTOS
+  # ==========================================
+  payments:
+    build:
+      context: ./services/payments
+    container_name: resilientshop-payments
+    ports:
+      - "8003:8003"
+    command: uvicorn main:app --host 0.0.0.0 --port 8003
+    restart: unless-stopped
+
+  # ==========================================
+  # MICROSSERVIÇO DE NOTIFICAÇÕES
+  # ==========================================
+  notifications:
+    build:
+      context: ./services/notifications
+    container_name: resilientshop-notifications
+    ports:
+      - "8004:8004"
+    command: uvicorn main:app --host 0.0.0.0 --port 8004
+    restart: unless-stopped
+
+  # ==========================================
+  # MICROSSERVIÇO DE PEDIDOS
+  # ==========================================
+  orders:
+    build:
+      context: ./services/orders
+    container_name: resilientshop-orders
+    ports:
+      - "8002:8002"
+    command: uvicorn main:app --host 0.0.0.0 --port 8002
+    environment:
+      PRODUCTS_URL: http://products:8001
+      PAYMENTS_URL: http://payments:8003
+      NOTIFICATIONS_URL: http://notifications:8004
+    depends_on:
+      - products
+      - payments
+      - notifications
+    restart: unless-stopped
+
+  # ==========================================
+  # API GATEWAY
+  # ==========================================
+  gateway:
+    build:
+      context: ./gateway
+    container_name: resilientshop-gateway
+    ports:
+      - "8000:8000"
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    environment:
+      PRODUCTS_URL: http://products:8001
+      ORDERS_URL: http://orders:8002
+      PAYMENTS_URL: http://payments:8003
+      NOTIFICATIONS_URL: http://notifications:8004
+    depends_on:
+      - products
+      - orders
+      - payments
+      - notifications
+    restart: unless-stopped
+
+  # ==========================================
+  # FRONTEND
+  # ==========================================
+  frontend:
+    image: nginx:alpine
+    container_name: resilientshop-frontend
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - gateway
+    restart: unless-stopped
