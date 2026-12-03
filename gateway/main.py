@@ -4,19 +4,13 @@ from typing import Any
 
 import httpx
 
-from fastapi import (
-    FastAPI,
-    HTTPException,
-    Request,
-    Body
-)
+from fastapi import FastAPI, HTTPException, Request, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
 
 # ============================================================
 # RESILIENTSHOP - API GATEWAY
-# Ponto central de comunicação entre os microsserviços
 # ============================================================
 
 
@@ -48,16 +42,66 @@ SERVICES = {
 
 
 # ============================================================
+# EXEMPLOS DE REQUISIÇÕES PARA O SWAGGER
+# ============================================================
+
+REQUEST_EXAMPLES = {
+
+    "product": {
+        "summary": "Cadastro de produto",
+        "value": {
+            "name": "Fone Bluetooth",
+            "description": "Fone sem fio com estojo de carregamento.",
+            "price": 129.90,
+            "stock": 25
+        }
+    },
+
+    "order": {
+        "summary": "Criação de pedido",
+        "value": {
+            "product_id": 1,
+            "quantity": 2,
+            "simulate_payment_failure": False
+        }
+    },
+
+    "payment": {
+        "summary": "Processamento de pagamento",
+        "value": {
+            "order_id": 1,
+            "amount": 129.90,
+            "simulate_failure": False
+        }
+    },
+
+    "notification": {
+        "summary": "Registro de notificação",
+        "value": {
+            "order_id": 1,
+            "message": "Pedido confirmado com sucesso."
+        }
+    },
+
+    "stock": {
+        "summary": "Reserva ou liberação de estoque",
+        "value": {
+            "quantity": 2
+        }
+    }
+}
+
+
+# ============================================================
 # INICIALIZAÇÃO DA APLICAÇÃO
 # ============================================================
 
 app = FastAPI(
     title="ResilientShop API Gateway",
     description=(
-        "Ponto central de entrada da aplicação ResilientShop, "
-        "responsável por encaminhar as requisições aos "
-        "microsserviços de produtos, pedidos, pagamentos "
-        "e notificações."
+        "Ponto central de entrada da aplicação ResilientShop. "
+        "Responsável pela comunicação entre os microsserviços "
+        "de produtos, pedidos, pagamentos e notificações."
     ),
     version="1.0.0"
 )
@@ -94,12 +138,12 @@ async def health():
         "status": "healthy",
         "service": "gateway",
         "version": "1.0.0",
-        "available_services": list(SERVICES.keys())
+        "configured_services": list(SERVICES.keys())
     }
 
 
 # ============================================================
-# FUNÇÃO CENTRAL DE ENCAMINHAMENTO
+# ENCAMINHAMENTO DAS REQUISIÇÕES
 # ============================================================
 
 async def forward_request(
@@ -108,7 +152,7 @@ async def forward_request(
     path: str = ""
 ):
 
-    # Localiza o microsserviço responsável pela requisição.
+    # Identifica o microsserviço responsável pela requisição.
     service_url = SERVICES.get(service)
 
     if not service_url:
@@ -117,16 +161,14 @@ async def forward_request(
             detail=f"Microsserviço '{service}' não encontrado."
         )
 
-    # Monta a URL de destino sem duplicar barras.
-    if path:
-        target_url = (
-            f"{service_url.rstrip('/')}/"
-            f"{path.lstrip('/')}"
-        )
-    else:
-        target_url = service_url.rstrip("/")
+    # Monta o endereço de destino.
+    target_url = (
+        f"{service_url.rstrip('/')}/{path.lstrip('/')}"
+        if path
+        else service_url.rstrip("/")
+    )
 
-    # Preserva os cabeçalhos relevantes da requisição.
+    # Remove cabeçalhos específicos da conexão original.
     excluded_request_headers = {
         "host",
         "content-length",
@@ -146,18 +188,21 @@ async def forward_request(
         if key.lower() not in excluded_request_headers
     }
 
-    # Recupera o corpo original da requisição.
+    # Preserva o corpo original enviado pelo cliente.
     request_body = await request.body()
 
-    # Encaminha a operação ao microsserviço.
+    # O serviço de pedidos realiza várias chamadas internas.
+    # Por isso, precisa de um tempo de resposta maior.
+    timeout = httpx.Timeout(
+        timeout=30.0 if service == "orders" else 10.0,
+        connect=3.0
+    )
+
     try:
 
         async with httpx.AsyncClient(
-            timeout=httpx.Timeout(
-                timeout=10.0,
-                connect=3.0
-            ),
-            follow_redirects=True
+            timeout=timeout,
+            follow_redirects=False
         ) as client:
 
             downstream_response = await client.request(
@@ -168,8 +213,8 @@ async def forward_request(
                 headers=headers
             )
 
-        # Remove cabeçalhos que não devem ser reutilizados
-        # após o processamento da resposta pelo HTTPX.
+        # Remove cabeçalhos que precisam ser recalculados
+        # antes de devolver a resposta ao cliente.
         excluded_response_headers = {
             "content-length",
             "transfer-encoding",
@@ -189,7 +234,6 @@ async def forward_request(
             if key.lower() not in excluded_response_headers
         }
 
-        # Devolve o conteúdo e o status original ao cliente.
         return Response(
             content=downstream_response.content,
             status_code=downstream_response.status_code,
@@ -224,7 +268,7 @@ async def forward_request(
 @app.get(
     "/api/{service}",
     operation_id="proxy_get_root",
-    tags=["Proxy - GET"]
+    tags=["GET"]
 )
 async def proxy_get_root(
     service: str,
@@ -240,7 +284,7 @@ async def proxy_get_root(
 @app.get(
     "/api/{service}/{path:path}",
     operation_id="proxy_get_path",
-    tags=["Proxy - GET"]
+    tags=["GET"]
 )
 async def proxy_get_path(
     service: str,
@@ -262,14 +306,15 @@ async def proxy_get_path(
 @app.post(
     "/api/{service}",
     operation_id="proxy_post_root",
-    tags=["Proxy - POST"]
+    tags=["POST"]
 )
 async def proxy_post_root(
     service: str,
     request: Request,
-    body: Any = Body(
+    body: dict[str, Any] = Body(
         ...,
-        description="Dados JSON enviados ao microsserviço."
+        description="Objeto JSON enviado ao microsserviço.",
+        openapi_examples=REQUEST_EXAMPLES
     )
 ):
 
@@ -282,15 +327,16 @@ async def proxy_post_root(
 @app.post(
     "/api/{service}/{path:path}",
     operation_id="proxy_post_path",
-    tags=["Proxy - POST"]
+    tags=["POST"]
 )
 async def proxy_post_path(
     service: str,
     path: str,
     request: Request,
-    body: Any = Body(
+    body: dict[str, Any] = Body(
         ...,
-        description="Dados JSON enviados ao microsserviço."
+        description="Objeto JSON enviado ao microsserviço.",
+        openapi_examples=REQUEST_EXAMPLES
     )
 ):
 
@@ -308,12 +354,12 @@ async def proxy_post_path(
 @app.put(
     "/api/{service}",
     operation_id="proxy_put_root",
-    tags=["Proxy - PUT"]
+    tags=["PUT"]
 )
 async def proxy_put_root(
     service: str,
     request: Request,
-    body: Any = Body(...)
+    body: dict[str, Any] = Body(...)
 ):
 
     return await forward_request(
@@ -325,13 +371,13 @@ async def proxy_put_root(
 @app.put(
     "/api/{service}/{path:path}",
     operation_id="proxy_put_path",
-    tags=["Proxy - PUT"]
+    tags=["PUT"]
 )
 async def proxy_put_path(
     service: str,
     path: str,
     request: Request,
-    body: Any = Body(...)
+    body: dict[str, Any] = Body(...)
 ):
 
     return await forward_request(
@@ -348,12 +394,12 @@ async def proxy_put_path(
 @app.patch(
     "/api/{service}",
     operation_id="proxy_patch_root",
-    tags=["Proxy - PATCH"]
+    tags=["PATCH"]
 )
 async def proxy_patch_root(
     service: str,
     request: Request,
-    body: Any = Body(...)
+    body: dict[str, Any] = Body(...)
 ):
 
     return await forward_request(
@@ -365,13 +411,13 @@ async def proxy_patch_root(
 @app.patch(
     "/api/{service}/{path:path}",
     operation_id="proxy_patch_path",
-    tags=["Proxy - PATCH"]
+    tags=["PATCH"]
 )
 async def proxy_patch_path(
     service: str,
     path: str,
     request: Request,
-    body: Any = Body(...)
+    body: dict[str, Any] = Body(...)
 ):
 
     return await forward_request(
@@ -388,12 +434,12 @@ async def proxy_patch_path(
 @app.delete(
     "/api/{service}",
     operation_id="proxy_delete_root",
-    tags=["Proxy - DELETE"]
+    tags=["DELETE"]
 )
 async def proxy_delete_root(
     service: str,
     request: Request,
-    body: Any = Body(default=None)
+    body: dict[str, Any] | None = Body(default=None)
 ):
 
     return await forward_request(
@@ -405,13 +451,13 @@ async def proxy_delete_root(
 @app.delete(
     "/api/{service}/{path:path}",
     operation_id="proxy_delete_path",
-    tags=["Proxy - DELETE"]
+    tags=["DELETE"]
 )
 async def proxy_delete_path(
     service: str,
     path: str,
     request: Request,
-    body: Any = Body(default=None)
+    body: dict[str, Any] | None = Body(default=None)
 ):
 
     return await forward_request(
