@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta
+        name="description"
+        content="ResilientShop - Loja online com catálogo, pedidos e uma experiência simples de compra."
+    >
+    <meta name="theme-color" content="#4D8AA3">
+
+    <title>ResilientShop | Loja online</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+    >
+
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+    <!-- ======================================
+         CABEÇALHO
+    ======================================= -->
+
+    <header class="header" id="inicio">
+
+        <div class="header-inner">
+
+            <a href="#inicio" class="brand" aria-label="ResilientShop - Início">
+                <span class="brand-symbol">R</span>
+
+                <span class="brand-name">
+                    resilient<span>shop</span>
+                </span>
+            </a>
+
+            <nav class="navigation" aria-label="Navegação principal">
+                <a href="#inicio">Início</a>
+                <a href="#catalogo">Produtos</a>
+                <a href="#pedidos">Pedidos</a>
+            </nav>
+
+            <a href="#catalogo" class="header-action">
+                Ver produtos
+                <span>↗</span>
+            </a>
+
+            <button
+                type="button"
+                class="menu-toggle"
+                id="menu-toggle"
+                aria-label="Abrir menu"
+                aria-expanded="false"
+            >
+                <span></span>
+                <span></span>
+            </button>
+
+        </div>
+
+    </header>
+
+    <main>
+
+        <!-- ======================================
+             HERO
+        ======================================= -->
+
+        <section class="hero">
+
+            <div class="hero-background"></div>
+
+            <div class="hero-content">
+
+                <span class="eyebrow hero-eyebrow">
+                    <span class="eyebrow-line"></span>
+                    LOJA ONLINE
+                </span>
+
+                <h1>
+                    Produtos para
+                    <span>o seu dia a dia</span>
+                    <span class="orange-text">sem complicação.</span>
+                </h1>
+
+                <p>
+                    Um catálogo simples, organizado e pronto
+                    para demonstrar o funcionamento da nossa aplicação.
+                </p>
+
+                <a href="#catalogo" class="hero-button">
+                    Ver catálogo
+                    <span>↗</span>
+                </a>
+
+                <div class="hero-note">
+                    <span class="note-dot"></span>
+                    Catálogo, pedidos e estoque em um só lugar.
+                </div>
+
+            </div>
+
+            <div class="hero-art" aria-hidden="true">
+
+                <div class="art-paper art-paper-back"></div>
+
+                <div class="art-paper art-paper-front">
+
+                    <span class="art-small">RS / 001</span>
+
+                    <div class="art-circle"></div>
+
+                    <div class="art-orange-block"></div>
+
+                    <div class="art-caption">
+                        <strong>SHOP</strong>
+                        <span>ESCOLHA</span>
+                        <span>COMPRE</span>
+                    </div>
+
+                    <span class="art-number">01</span>
+
+                </div>
+
+                <div class="art-sticker">
+                    <span>RS</span>
+                    <small>2026</small>
+                </div>
+
+            </div>
+
+            <div class="hero-bottom">
+                <span>RESILIENTSHOP</span>
+                <span>CATÁLOGO • PEDIDOS • ESTOQUE</span>
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             CATÁLOGO
+        ======================================= -->
+
+        <section class="catalog section-container" id="catalogo">
+
+            <div class="section-top">
+
+                <div>
+                    <span class="eyebrow">
+                        <span class="eyebrow-line orange-line"></span>
+                        CATÁLOGO
+                    </span>
+
+                    <h2>
+                        Produtos
+                        <span>disponíveis</span>
+                    </h2>
+
+                    <p class="section-description">
+                        Veja o que está disponível no momento.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="text-button"
+                    id="refresh-products"
+                >
+                    Atualizar catálogo ↻
+                </button>
+
+            </div>
+
+            <div class="catalog-toolbar">
+                <span id="product-count">Consultando catálogo...</span>
+                <span class="catalog-label">LISTA DE PRODUTOS</span>
+            </div>
+
+            <div
+                id="catalog-message"
+                class="feedback"
+                role="status"
+            ></div>
+
+            <div
+                id="products-container"
+                class="products-grid"
+            ></div>
+
+        </section>
+
+        <!-- ======================================
+             FINALIZAÇÃO DO PEDIDO
+        ======================================= -->
+
+        <section class="purchase-section" id="comprar">
+
+            <div class="purchase-inner">
+
+                <div class="purchase-intro">
+
+                    <span class="eyebrow">
+                        <span class="eyebrow-line"></span>
+                        PEDIDO
+                    </span>
+
+                    <h2>
+                        Só falta
+                        <span>finalizar</span>
+                    </h2>
+
+                    <p>
+                        Escolha um produto, informe a quantidade
+                        e conclua o pedido de forma rápida.
+                    </p>
+
+                    <div class="purchase-decoration">
+                        <span>RS</span>
+                        <span>COMPRA SIMPLES E DIRETA</span>
+                    </div>
+
+                </div>
+
+                <div class="purchase-form-wrapper">
+
+                    <form id="order-form" class="order-form">
+
+                        <div class="form-group">
+
+                            <label for="product-id">
+                                Produto
+                            </label>
+
+                            <select
+                                id="product-id"
+                                required
+                                disabled
+                            >
+                                <option value="">
+                                    Carregando produtos...
+                                </option>
+                            </select>
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="quantity">
+                                Quantidade
+                            </label>
+
+                            <input
+                                type="number"
+                                id="quantity"
+                                min="1"
+                                value="1"
+                                step="1"
+                                required
+                            >
+
+                        </div>
+
+                        <label class="simulation-option">
+
+                            <input
+                                type="checkbox"
+                                id="simulate-failure"
+                            >
+
+                            <span class="custom-checkbox"></span>
+
+                            <span>
+                                Simular pagamento recusado
+                                <small>
+                                    Usado para testar cenários da aplicação.
+                                </small>
+                            </span>
+
+                        </label>
+
+                        <button
+                            type="submit"
+                            class="submit-button"
+                            id="submit-order"
+                            disabled
+                        >
+                            Finalizar pedido
+                            <span>↗</span>
+                        </button>
+
+                    </form>
+
+                    <div
+                        id="order-feedback"
+                        class="feedback"
+                        role="status"
+                        aria-live="polite"
+                    ></div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             HISTÓRICO DE PEDIDOS
+        ======================================= -->
+
+        <section class="orders-section section-container" id="pedidos">
+
+            <div class="section-top">
+
+                <div>
+                    <span class="eyebrow">
+                        <span class="eyebrow-line orange-line"></span>
+                        PEDIDOS
+                    </span>
+
+                    <h2>
+                        Acompanhe
+                        <span>seus pedidos</span>
+                    </h2>
+
+                    <p class="section-description">
+                        Consulte os pedidos registrados na loja.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="text-button"
+                    id="refresh-orders"
+                >
+                    Atualizar pedidos ↻
+                </button>
+
+            </div>
+
+            <div
+                id="orders-container"
+                class="orders-container"
+            >
+                <p class="empty-state">Carregando pedidos...</p>
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             FAIXA
+        ======================================= -->
+
+        <section class="brand-strip">
+            <span>RESILIENTSHOP</span>
+            <div class="strip-decoration"></div>
+            <span>PROJETO DE SISTEMAS DISTRIBUÍDOS</span>
+            <span class="strip-year">2026</span>
+        </section>
+
+    </main>
+
+    <!-- ======================================
+         RODAPÉ
+    ======================================= -->
+
+    <footer class="footer">
+
+        <div class="footer-main">
+
+            <div class="footer-brand">
+
+                <a href="#inicio" class="brand footer-logo">
+                    <span class="brand-symbol">R</span>
+
+                    <span class="brand-name">
+                        resilient<span>shop</span>
+                    </span>
+                </a>
+
+                <p>
+                    Projeto acadêmico voltado à simulação
+                    de uma loja online com arquitetura distribuída.
+                </p>
+
+            </div>
+
+            <div class="footer-info">
+                <span>PROJETO ACADÊMICO</span>
+                <strong>Sistemas Distribuídos</strong>
+                <small>UFPI • 2026</small>
+            </div>
+
+        </div>
+
+        <div class="footer-bottom">
+            <span>RESILIENTSHOP © 2026</span>
+            <a href="#inicio">VOLTAR AO TOPO ↑</a>
+        </div>
+
+    </footer>
+
+</body>
+
+</html>
