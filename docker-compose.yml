@@ -1,94 +1,268 @@
 
 services:
 
-  # ==========================================
+  # ==========================================================
   # MICROSSERVIÇO DE PRODUTOS
-  # ==========================================
+  # ==========================================================
+
   products:
     build:
       context: ./services/products
+
     container_name: resilientshop-products
-    ports:
-      - "8001:8001"
-    command: uvicorn main:app --host 0.0.0.0 --port 8001
+
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8001"
+
+    environment:
+      DATABASE_URL: sqlite:////data/products.db
+
+    volumes:
+      - products_data:/data
+
+    expose:
+      - "8001"
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=2)"
+
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
     restart: unless-stopped
 
-  # ==========================================
+
+  # ==========================================================
   # MICROSSERVIÇO DE PAGAMENTOS
-  # ==========================================
+  # ==========================================================
+
   payments:
     build:
       context: ./services/payments
+
     container_name: resilientshop-payments
-    ports:
-      - "8003:8003"
-    command: uvicorn main:app --host 0.0.0.0 --port 8003
+
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8003"
+
+    environment:
+      DATABASE_URL: sqlite:////data/payments.db
+
+    volumes:
+      - payments_data:/data
+
+    expose:
+      - "8003"
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8003/health', timeout=2)"
+
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
     restart: unless-stopped
 
-  # ==========================================
+
+  # ==========================================================
   # MICROSSERVIÇO DE NOTIFICAÇÕES
-  # ==========================================
+  # ==========================================================
+
   notifications:
     build:
       context: ./services/notifications
+
     container_name: resilientshop-notifications
-    ports:
-      - "8004:8004"
-    command: uvicorn main:app --host 0.0.0.0 --port 8004
+
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8004"
+
+    environment:
+      DATABASE_URL: sqlite:////data/notifications.db
+
+    volumes:
+      - notifications_data:/data
+
+    expose:
+      - "8004"
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8004/health', timeout=2)"
+
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
     restart: unless-stopped
 
-  # ==========================================
+
+  # ==========================================================
   # MICROSSERVIÇO DE PEDIDOS
-  # ==========================================
+  # ==========================================================
+
   orders:
     build:
       context: ./services/orders
+
     container_name: resilientshop-orders
-    ports:
-      - "8002:8002"
-    command: uvicorn main:app --host 0.0.0.0 --port 8002
+
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8002"
+
     environment:
+      DATABASE_URL: sqlite:////data/orders.db
+
       PRODUCTS_URL: http://products:8001
+
       PAYMENTS_URL: http://payments:8003
+
       NOTIFICATIONS_URL: http://notifications:8004
+
+    volumes:
+      - orders_data:/data
+
+    expose:
+      - "8002"
+
     depends_on:
-      - products
-      - payments
-      - notifications
+      products:
+        condition: service_healthy
+
+      payments:
+        condition: service_healthy
+
+      notifications:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=2)"
+
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
     restart: unless-stopped
 
-  # ==========================================
+
+  # ==========================================================
   # API GATEWAY
-  # ==========================================
+  # ==========================================================
+
   gateway:
     build:
       context: ./gateway
+
     container_name: resilientshop-gateway
-    ports:
-      - "8000:8000"
-    command: uvicorn main:app --host 0.0.0.0 --port 8000
+
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+
     environment:
       PRODUCTS_URL: http://products:8001
+
       ORDERS_URL: http://orders:8002
+
       PAYMENTS_URL: http://payments:8003
+
       NOTIFICATIONS_URL: http://notifications:8004
+
+    ports:
+      - "8000:8000"
+
     depends_on:
-      - products
-      - orders
-      - payments
-      - notifications
+      products:
+        condition: service_healthy
+
+      orders:
+        condition: service_healthy
+
+      payments:
+        condition: service_healthy
+
+      notifications:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"
+
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
     restart: unless-stopped
 
-  # ==========================================
-  # FRONTEND
-  # ==========================================
-  frontend:
-    image: nginx:alpine
-    container_name: resilientshop-frontend
-    ports:
-      - "8080:80"
-    volumes:
-      - ./frontend:/usr/share/nginx/html:ro
-    depends_on:
-      - gateway
-    restart: unless-stopped
+
+# ============================================================
+# VOLUMES PERSISTENTES
+# ============================================================
+
+volumes:
+
+  products_data:
+
+  orders_data:
+
+  payments_data:
+
+  notifications_data:
+
+
+# ============================================================
+# REDE INTERNA
+# ============================================================
+
+networks:
+
+  default:
+    name: resilientshop-network
