@@ -1,11 +1,10 @@
 
 import os
-from typing import Any
+import socket
 
 import httpx
 
-from fastapi import FastAPI, HTTPException, Request, Body
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 
 
@@ -42,57 +41,6 @@ SERVICES = {
 
 
 # ============================================================
-# EXEMPLOS DE REQUISIÇÕES PARA O SWAGGER
-# ============================================================
-
-REQUEST_EXAMPLES = {
-
-    "product": {
-        "summary": "Cadastro de produto",
-        "value": {
-            "name": "Fone Bluetooth",
-            "description": "Fone sem fio com estojo de carregamento.",
-            "price": 129.90,
-            "stock": 25
-        }
-    },
-
-    "order": {
-        "summary": "Criação de pedido",
-        "value": {
-            "product_id": 1,
-            "quantity": 2,
-            "simulate_payment_failure": False
-        }
-    },
-
-    "payment": {
-        "summary": "Processamento de pagamento",
-        "value": {
-            "order_id": 1,
-            "amount": 129.90,
-            "simulate_failure": False
-        }
-    },
-
-    "notification": {
-        "summary": "Registro de notificação",
-        "value": {
-            "order_id": 1,
-            "message": "Pedido confirmado com sucesso."
-        }
-    },
-
-    "stock": {
-        "summary": "Reserva ou liberação de estoque",
-        "value": {
-            "quantity": 2
-        }
-    }
-}
-
-
-# ============================================================
 # INICIALIZAÇÃO DA APLICAÇÃO
 # ============================================================
 
@@ -103,23 +51,11 @@ app = FastAPI(
         "Responsável pela comunicação entre os microsserviços "
         "de produtos, pedidos, pagamentos e notificações."
     ),
-    version="1.0.0"
-)
-
-
-# ============================================================
-# CONFIGURAÇÃO DE CORS
-# ============================================================
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:8080",
-        "http://127.0.0.1:8080"
-    ],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"]
+    version="1.0.0",
+    # Sem Swagger: a aplicação é usada apenas pelo cliente de terminal.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None
 )
 
 
@@ -127,18 +63,27 @@ app.add_middleware(
 # HEALTH CHECK
 # ============================================================
 
-@app.get(
-    "/health",
-    operation_id="gateway_health",
-    tags=["Health"]
-)
+@app.get("/health")
 async def health():
 
     return {
         "status": "healthy",
         "service": "gateway",
+        "pod": socket.gethostname(),
         "version": "1.0.0",
         "configured_services": list(SERVICES.keys())
+    }
+
+
+@app.get("/ready")
+async def ready():
+
+    # O gateway não guarda estado: se o processo responde,
+    # ele já pode receber tráfego.
+    return {
+        "status": "ready",
+        "service": "gateway",
+        "pod": socket.gethostname()
     }
 
 
@@ -262,15 +207,18 @@ async def forward_request(
 
 
 # ============================================================
-# ROTAS GET
+# ROTAS DE ENCAMINHAMENTO
+# /api/{serviço}/{caminho} -> http://{serviço}:{porta}/{caminho}
 # ============================================================
 
-@app.get(
+METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
+
+
+@app.api_route(
     "/api/{service}",
-    operation_id="proxy_get_root",
-    tags=["GET"]
+    methods=METHODS
 )
-async def proxy_get_root(
+async def proxy_root(
     service: str,
     request: Request
 ):
@@ -281,183 +229,14 @@ async def proxy_get_root(
     )
 
 
-@app.get(
+@app.api_route(
     "/api/{service}/{path:path}",
-    operation_id="proxy_get_path",
-    tags=["GET"]
+    methods=METHODS
 )
-async def proxy_get_path(
+async def proxy_path(
     service: str,
     path: str,
     request: Request
-):
-
-    return await forward_request(
-        service=service,
-        request=request,
-        path=path
-    )
-
-
-# ============================================================
-# ROTAS POST
-# ============================================================
-
-@app.post(
-    "/api/{service}",
-    operation_id="proxy_post_root",
-    tags=["POST"]
-)
-async def proxy_post_root(
-    service: str,
-    request: Request,
-    body: dict[str, Any] = Body(
-        ...,
-        description="Objeto JSON enviado ao microsserviço.",
-        openapi_examples=REQUEST_EXAMPLES
-    )
-):
-
-    return await forward_request(
-        service=service,
-        request=request
-    )
-
-
-@app.post(
-    "/api/{service}/{path:path}",
-    operation_id="proxy_post_path",
-    tags=["POST"]
-)
-async def proxy_post_path(
-    service: str,
-    path: str,
-    request: Request,
-    body: dict[str, Any] = Body(
-        ...,
-        description="Objeto JSON enviado ao microsserviço.",
-        openapi_examples=REQUEST_EXAMPLES
-    )
-):
-
-    return await forward_request(
-        service=service,
-        request=request,
-        path=path
-    )
-
-
-# ============================================================
-# ROTAS PUT
-# ============================================================
-
-@app.put(
-    "/api/{service}",
-    operation_id="proxy_put_root",
-    tags=["PUT"]
-)
-async def proxy_put_root(
-    service: str,
-    request: Request,
-    body: dict[str, Any] = Body(...)
-):
-
-    return await forward_request(
-        service=service,
-        request=request
-    )
-
-
-@app.put(
-    "/api/{service}/{path:path}",
-    operation_id="proxy_put_path",
-    tags=["PUT"]
-)
-async def proxy_put_path(
-    service: str,
-    path: str,
-    request: Request,
-    body: dict[str, Any] = Body(...)
-):
-
-    return await forward_request(
-        service=service,
-        request=request,
-        path=path
-    )
-
-
-# ============================================================
-# ROTAS PATCH
-# ============================================================
-
-@app.patch(
-    "/api/{service}",
-    operation_id="proxy_patch_root",
-    tags=["PATCH"]
-)
-async def proxy_patch_root(
-    service: str,
-    request: Request,
-    body: dict[str, Any] = Body(...)
-):
-
-    return await forward_request(
-        service=service,
-        request=request
-    )
-
-
-@app.patch(
-    "/api/{service}/{path:path}",
-    operation_id="proxy_patch_path",
-    tags=["PATCH"]
-)
-async def proxy_patch_path(
-    service: str,
-    path: str,
-    request: Request,
-    body: dict[str, Any] = Body(...)
-):
-
-    return await forward_request(
-        service=service,
-        request=request,
-        path=path
-    )
-
-
-# ============================================================
-# ROTAS DELETE
-# ============================================================
-
-@app.delete(
-    "/api/{service}",
-    operation_id="proxy_delete_root",
-    tags=["DELETE"]
-)
-async def proxy_delete_root(
-    service: str,
-    request: Request,
-    body: dict[str, Any] | None = Body(default=None)
-):
-
-    return await forward_request(
-        service=service,
-        request=request
-    )
-
-
-@app.delete(
-    "/api/{service}/{path:path}",
-    operation_id="proxy_delete_path",
-    tags=["DELETE"]
-)
-async def proxy_delete_path(
-    service: str,
-    path: str,
-    request: Request,
-    body: dict[str, Any] | None = Body(default=None)
 ):
 
     return await forward_request(

@@ -1,6 +1,7 @@
 import os
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
@@ -34,6 +35,18 @@ class Base(DeclarativeBase):
 
 def init_db():
     Base.metadata.create_all(bind=engine)
+
+
+def check_db() -> bool:
+    # Usado pelo readiness probe: o pod só recebe tráfego
+    # se conseguir acessar o próprio banco.
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return True
+
+    except SQLAlchemyError:
+        return False
 
 
 def get_db():

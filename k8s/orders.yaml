@@ -1,0 +1,111 @@
+# ============================================================
+# ORDERS
+# Coordena produtos, pagamentos e notificações.
+# ============================================================
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orders-data
+  namespace: resilientshop
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 256Mi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  namespace: resilientshop
+  labels:
+    app: orders
+    app.kubernetes.io/part-of: resilientshop
+spec:
+  # Uma réplica só: cada serviço usa um arquivo SQLite próprio.
+  # Duas réplicas teriam bancos diferentes e os dados divergiriam.
+  replicas: 1
+  # Recreate: em uma atualização (rollout), encerra o pod antigo
+  # antes de criar o novo, evitando dois processos no mesmo SQLite.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+    spec:
+      containers:
+        - name: orders
+          image: resilientshop/orders:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8002
+          env:
+            - name: DATABASE_URL
+              value: sqlite:////data/orders.db
+            - name: PRODUCTS_URL
+              value: http://products:8001
+            - name: PAYMENTS_URL
+              value: http://payments:8003
+            - name: NOTIFICATIONS_URL
+              value: http://notifications:8004
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          # startupProbe: dá até 60 s para o serviço subir.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            periodSeconds: 2
+            failureThreshold: 30
+          # livenessProbe: se falhar 3 vezes seguidas, o container é reiniciado.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # readinessProbe: se falhar, o pod sai do Service
+          # (para de receber tráfego), mas não é reiniciado.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8002
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: orders-data
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+  namespace: resilientshop
+  labels:
+    app: orders
+spec:
+  type: ClusterIP
+  selector:
+    app: orders
+  ports:
+    - port: 8002
+      targetPort: 8002

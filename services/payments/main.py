@@ -1,3 +1,4 @@
+import socket
 from contextlib import asynccontextmanager
 from decimal import Decimal
 
@@ -6,7 +7,11 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import String, Numeric, Integer, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
-from database import Base, init_db, get_db
+from database import Base, init_db, check_db, get_db
+
+
+# Nome do pod (Kubernetes) ou do container (Compose).
+POD_NAME = socket.gethostname()
 
 
 # ==========================================
@@ -74,7 +79,11 @@ app = FastAPI(
     title="Payments Service",
     description="Microsserviço responsável pelo processamento de pagamentos.",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    # Sem Swagger: a aplicação é usada apenas pelo cliente de terminal.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None
 )
 
 
@@ -86,7 +95,24 @@ app = FastAPI(
 def health():
     return {
         "status": "healthy",
-        "service": "payments"
+        "service": "payments",
+        "pod": POD_NAME
+    }
+
+
+@app.get("/ready")
+def ready():
+
+    if not check_db():
+        raise HTTPException(
+            status_code=503,
+            detail="Banco de dados indisponível"
+        )
+
+    return {
+        "status": "ready",
+        "service": "payments",
+        "pod": POD_NAME
     }
 
 

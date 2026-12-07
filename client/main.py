@@ -175,6 +175,12 @@ def register_order():
         )
         display.show_value("Status", order["status"])
 
+        if order.get("notification_status") == "failed":
+            display.show_message(
+                "Pedido confirmado, mas o serviço de notificações "
+                "está indisponível. O aviso não foi registrado."
+            )
+
     except api.APIError as error:
 
         if error.status_code == 402:

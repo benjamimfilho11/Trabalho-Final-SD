@@ -1,0 +1,105 @@
+# ============================================================
+# PAYMENTS
+# Pagamento simulado.
+# ============================================================
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: payments-data
+  namespace: resilientshop
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 256Mi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  namespace: resilientshop
+  labels:
+    app: payments
+    app.kubernetes.io/part-of: resilientshop
+spec:
+  # Uma réplica só: cada serviço usa um arquivo SQLite próprio.
+  # Duas réplicas teriam bancos diferentes e os dados divergiriam.
+  replicas: 1
+  # Recreate: em uma atualização (rollout), encerra o pod antigo
+  # antes de criar o novo, evitando dois processos no mesmo SQLite.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: payments
+  template:
+    metadata:
+      labels:
+        app: payments
+    spec:
+      containers:
+        - name: payments
+          image: resilientshop/payments:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8003
+          env:
+            - name: DATABASE_URL
+              value: sqlite:////data/payments.db
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          # startupProbe: dá até 60 s para o serviço subir.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8003
+            periodSeconds: 2
+            failureThreshold: 30
+          # livenessProbe: se falhar 3 vezes seguidas, o container é reiniciado.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8003
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # readinessProbe: se falhar, o pod sai do Service
+          # (para de receber tráfego), mas não é reiniciado.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8003
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: payments-data
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+  namespace: resilientshop
+  labels:
+    app: payments
+spec:
+  type: ClusterIP
+  selector:
+    app: payments
+  ports:
+    - port: 8003
+      targetPort: 8003
