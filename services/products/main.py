@@ -1,3 +1,4 @@
+import socket
 from contextlib import asynccontextmanager
 from decimal import Decimal
 
@@ -6,7 +7,18 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import String, Integer, Numeric, select, update
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
-from database import Base, init_db, get_db
+from database import Base, init_db, check_db, get_db
+
+
+# Nome do pod (no Kubernetes) ou do container (no Compose).
+# Usado para mostrar qual réplica respondeu cada requisição.
+POD_NAME = socket.gethostname()
+
+# Estado usado apenas nos experimentos de liveness/readiness.
+PROBE_STATE = {
+    "healthy": True,
+    "ready": True
+}
 
 
 # ==========================================
@@ -89,7 +101,11 @@ app = FastAPI(
     title="Products Service",
     description="Microsserviço responsável pelo catálogo e estoque.",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    # Sem Swagger: a aplicação é usada apenas pelo cliente de terminal.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None
 )
 
 
@@ -97,12 +113,73 @@ app = FastAPI(
 # HEALTH CHECK
 # ==========================================
 
+# /health  -> liveness probe (o processo está vivo?)
+# /ready   -> readiness probe (o pod pode receber tráfego?)
+
 @app.get("/health")
 def health():
+
+    if not PROBE_STATE["healthy"]:
+        raise HTTPException(
+            status_code=500,
+            detail="Serviço marcado como não saudável"
+        )
+
     return {
         "status": "healthy",
-        "service": "products"
+        "service": "products",
+        "pod": POD_NAME
     }
+
+
+@app.get("/ready")
+def ready():
+
+    if not PROBE_STATE["ready"]:
+        raise HTTPException(
+            status_code=503,
+            detail="Serviço marcado como não pronto"
+        )
+
+    if not check_db():
+        raise HTTPException(
+            status_code=503,
+            detail="Banco de dados indisponível"
+        )
+
+    return {
+        "status": "ready",
+        "service": "products",
+        "pod": POD_NAME
+    }
+
+
+# ==========================================
+# SIMULAÇÃO DE FALHAS (EXPERIMENTOS)
+# ==========================================
+
+@app.post("/chaos/unhealthy")
+def make_unhealthy():
+    # O liveness probe passa a falhar e o kubelet reinicia o container.
+    PROBE_STATE["healthy"] = False
+
+    return {"pod": POD_NAME, "healthy": False}
+
+
+@app.post("/chaos/unready")
+def make_unready():
+    # O readiness probe passa a falhar e o pod sai do Service,
+    # mas o container NÃO é reiniciado.
+    PROBE_STATE["ready"] = False
+
+    return {"pod": POD_NAME, "ready": False}
+
+
+@app.post("/chaos/ready")
+def make_ready():
+    PROBE_STATE["ready"] = True
+
+    return {"pod": POD_NAME, "ready": True}
 
 
 # ==========================================

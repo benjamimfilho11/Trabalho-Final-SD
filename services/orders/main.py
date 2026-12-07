@@ -1,4 +1,5 @@
 import os
+import socket
 from contextlib import asynccontextmanager
 from decimal import Decimal
 
@@ -10,7 +11,11 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import String, Integer, Numeric, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
-from database import Base, init_db, get_db
+from database import Base, init_db, check_db, get_db
+
+
+# Nome do pod (Kubernetes) ou do container (Compose).
+POD_NAME = socket.gethostname()
 
 
 # ==========================================
@@ -86,6 +91,10 @@ class OrderResponse(BaseModel):
     total: Decimal
     status: str
 
+    # Preenchido apenas na criação do pedido:
+    # "sent" ou "failed" (notificação em melhor esforço).
+    notification_status: str | None = None
+
 
 # ==========================================
 # INICIALIZAÇÃO
@@ -101,7 +110,11 @@ app = FastAPI(
     title="Orders Service",
     description="Microsserviço responsável pela coordenação dos pedidos.",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    # Sem Swagger: a aplicação é usada apenas pelo cliente de terminal.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None
 )
 
 
@@ -137,7 +150,24 @@ async def release_stock(
 def health():
     return {
         "status": "healthy",
-        "service": "orders"
+        "service": "orders",
+        "pod": POD_NAME
+    }
+
+
+@app.get("/ready")
+def ready():
+
+    if not check_db():
+        raise HTTPException(
+            status_code=503,
+            detail="Banco de dados indisponível"
+        )
+
+    return {
+        "status": "ready",
+        "service": "orders",
+        "pod": POD_NAME
     }
 
 
@@ -264,7 +294,27 @@ async def create_order(
 
             payment = response.json()
 
+        except (httpx.ReadTimeout, httpx.WriteTimeout):
+
+            # O pedido chegou ao serviço de pagamentos, mas a resposta
+            # não voltou a tempo: o pagamento pode ter sido aprovado.
+            # Liberar o estoque aqui poderia "vender" um item já pago,
+            # então o pedido fica pendente de conferência manual.
+            order.status = "payment_unknown"
+            db.commit()
+
+            raise HTTPException(
+                status_code=504,
+                detail=(
+                    "Sem resposta do serviço de pagamentos. "
+                    "O pedido ficou pendente de conferência."
+                )
+            )
+
         except httpx.HTTPError:
+
+            # Falha de conexão ou erro do serviço: o pagamento
+            # não foi registrado, então é seguro desfazer a reserva.
 
             # Tenta desfazer a reserva quando o pagamento não
             # pode ser confirmado pelo serviço responsável.
@@ -316,7 +366,7 @@ async def create_order(
 
         # 8. Registra a notificação sem comprometer a compra.
         try:
-            await client.post(
+            response = await client.post(
                 f"{NOTIFICATIONS_URL}/notifications",
                 json={
                     "order_id": order.id,
@@ -324,10 +374,14 @@ async def create_order(
                 }
             )
 
+            response.raise_for_status()
+
+            order.notification_status = "sent"
+
         except httpx.HTTPError:
             # A indisponibilidade das notificações não desfaz
-            # um pedido que já foi confirmado.
-            pass
+            # um pedido que já foi confirmado; apenas avisa o cliente.
+            order.notification_status = "failed"
 
         return order
 
