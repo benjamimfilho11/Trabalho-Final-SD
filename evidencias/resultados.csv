@@ -1,0 +1,18 @@
+﻿data_hora;experimento;metrica;valor
+2026-12-07 16:58:26;selfhealing_products;tempo_recuperacao_s;18.3
+2026-12-07 16:58:26;selfhealing_products;requisicoes_ok;1
+2026-12-07 16:58:26;selfhealing_products;requisicoes_com_erro;16
+2026-12-07 16:58:26;selfhealing_products;produtos_apos_recuperacao;1
+2026-12-07 17:01:00;escala;tempo_ate_2_replicas_s;32.6
+2026-12-07 17:01:01;balanceamento;respostas_gateway-59dbdbbcb4-8kktk;12
+2026-12-07 17:01:01;balanceamento;respostas_gateway-59dbdbbcb4-4mzkt;8
+2026-12-07 17:01:01;balanceamento;erros;0
+2026-12-07 17:03:46;liveness;tempo_ate_reinicio_e_pronto_s;23.8
+2026-12-07 17:04:01;readiness;tempo_ate_sair_do_service_s;5.2
+2026-12-07 17:04:09;readiness;requisicoes_recusadas_de_5;5
+2026-12-07 17:04:10;readiness;reinicios_do_pod;1
+2026-12-07 17:08:45;notificacoes;status_pedido;confirmed
+2026-12-07 17:08:45;notificacoes;notification_status;failed
+2026-12-07 17:21:55;selfhealing_gateway;tempo_recuperacao_s;18.4
+2026-12-07 17:21:55;selfhealing_gateway;requisicoes_ok;18
+2026-12-07 17:21:56;selfhealing_gateway;requisicoes_com_erro;0
