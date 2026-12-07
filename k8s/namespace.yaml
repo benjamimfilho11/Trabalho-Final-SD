@@ -1,0 +1,7 @@
+# Namespace que isola todos os recursos da ResilientShop no cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: resilientshop
+  labels:
+    app.kubernetes.io/part-of: resilientshop
