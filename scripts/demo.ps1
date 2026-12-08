@@ -111,7 +111,7 @@ function Test-Request([string]$Path) {
 
 function Get-ProductId {
     # O catálogo começa vazio: cadastra um produto se precisar.
-    $Products = @(Invoke-RestMethod "$GatewayUrl/api/products/products")
+    $Products = (Invoke-RestMethod "$GatewayUrl/api/products/products")
     $Available = $Products | Where-Object { $_.stock -gt 0 } | Select-Object -First 1
 
     if ($Available) {
